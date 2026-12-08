@@ -141,7 +141,7 @@ overall
 ```
 
 Across all seasons, home teams won about
-**`r round(overall$home_win_pct, 1)`%** of their games. If there were no
+**56.2%** of their games. If there were no
 home-field advantage, we would expect about 50%. So home teams do win more often.
 
 ### Home win percent over time
@@ -152,16 +152,15 @@ This is my main graph.
 ggplot(by_season, aes(x = season, y = home_win_pct)) +
   geom_line() +
   geom_point() +
-  geom_point(data = filter(by_season, season == 2020), color = "red", size = 3) +
   geom_hline(yintercept = 50, linetype = "dashed") +
-  annotate("text", x = 2020, y = 49, label = "2020: no fans", color = "red") +
-  labs(title = "Home teams win more than half their games, and 2020 was the lowest season",
+  labs(title = "Home win % for each NFL season",
        x = "Season",
        y = "Home win %",
        caption = "Source: nflverse. Regular-season games, no neutral sites or ties.")
 ```
 
-The home win percent is above 50% in every season. 2020 is the lowest season,
+The home win percent is above 50% in every season. 2020 (the dip near the
+right side of the graph) is the lowest season,
 at almost exactly 50%, so home teams had almost no advantage that year. Home
 win percent also seems a little lower in recent seasons than it was in the
 2000s.
@@ -226,7 +225,8 @@ test <- prop.test(x = by_period$home_wins, n = by_period$games)
 test
 ```
 
-The p-value is **`r round(test$p.value, 3)`**. `r if (test$p.value < 0.05) "This is less than 0.05, so I reject the null hypothesis. The home win rate in 2020 is significantly different from the other seasons." else "This is more than 0.05, so I do not reject the null hypothesis. The drop in 2020 is not big enough to be sure it was not just chance."`
+The p-value is **0.067**. This is more than 0.05, so I do not reject the null
+hypothesis. The drop in 2020 is not big enough to be sure it was not just chance.
 
 I also test whether home teams win more than 50% of games overall (all seasons
 together), using a one-proportion test:
@@ -241,12 +241,11 @@ games.
 ## Conclusion
 
 * Home teams in the NFL win more often than away teams. From 2002 to 2025 they
-  won about `r round(overall$home_win_pct, 1)`% of regular-season games.
+  won about 56.2% of regular-season games.
 * In 2020, when most games had no fans, home teams won only
-  `r round(by_period$home_win_pct[by_period$period == "2020 (no fans)"], 1)`% of
-  games. This was the lowest of any season, and very close to 50%.
-* The test p-value was `r round(test$p.value, 3)`, so
-  `r if (test$p.value < 0.05) "the drop in 2020 is statistically significant" else "we can't be sure the drop in 2020 was not just chance, since one season is only 256 games"`.
+  50.4% of games. This was the lowest of any season, and very close to 50%.
+* The test p-value was 0.067, so we can't be sure the drop in 2020 was not just
+  chance, since one season is only 256 games.
 * The AFC and NFC have about the same home win rate.
 
 Overall, the data gives some support to the idea that fans help their team.

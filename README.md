@@ -36,7 +36,7 @@ downloaded them.
 
 ## How to render the report
 
-1. Open `nfl-home-field-advantage.Rproj` in RStudio.
+1. Open `stat184-jaydenbeighey.Rproj` in RStudio.
 2. Install the packages once in the Console if you don't have them:
    `install.packages(c("tidyverse", "knitr"))`
 3. Open `report.qmd`, choose **Session > Restart R**, then click **Render**.

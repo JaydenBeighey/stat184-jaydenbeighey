@@ -349,7 +349,7 @@ have a bigger home advantage.
 
 ## AI Use
 
-See the [ai-logs folder](https://github.com/JaydenBeighey/nfl-home-field-advantage/tree/main/ai-logs).
+See the [ai-logs folder](https://github.com/JaydenBeighey/stat184-jaydenbeighey/tree/main/ai-logs).
 
 ## References
 

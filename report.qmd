@@ -1,0 +1,364 @@
+---
+title: "Home-Field Advantage in the NFL"
+author: "Jayden Beighey"
+date: today
+format:
+  html:
+    toc: true
+    embed-resources: true
+  docx:
+    toc: true
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+library(tidyverse)
+library(knitr)
+
+# Takes game data (grouped or not) and returns the number of games,
+# home wins and home win percent
+summarise_home_wins <- function(game_data) {
+  game_data |>
+    summarise(
+      games = n(),
+      home_wins = sum(home_win)
+    ) |>
+    mutate(home_win_pct = home_wins / games * 100)
+}
+```
+
+## Introduction
+
+People always say the home team has an advantage in football. My questions are:
+
+1. Do NFL home teams win more often than away teams?
+2. Did home teams win less in 2020, when there were no fans at most games?
+
+This matters to me because I want to know if fans really help their team win.
+2020 is a good test because of COVID: most games had no fans. I expected home
+teams to win more than half their games, but less often in 2020. To answer
+this, I find the home win percent for each season and use a two-proportion
+test to compare 2020 to the other seasons.
+
+## Data
+
+The data comes from nflverse, a group that collects NFL data and shares it
+through the nflreadr R package (<https://nflreadr.nflverse.com>). The data is
+free to use under a CC-BY 4.0 license. I downloaded it with the script
+`R/get_data.R` and saved copies in `data/raw`.
+
+```{r}
+#| label: load-data
+games_raw <- read_csv("data/raw/games.csv")
+teams_raw <- read_csv("data/raw/teams.csv")
+```
+
+In the games data, one row is one NFL game. It has `r nrow(games_raw)` rows
+and `r ncol(games_raw)` columns, with every game from 2002 to 2025, including
+playoffs. In the teams data, one row is one NFL team. It has
+`r nrow(teams_raw)` rows and `r ncol(teams_raw)` columns. @tbl-variables
+lists the variables I use.
+
+```{r}
+#| label: tbl-variables
+#| tbl-cap: "Variables used in this project"
+variable_table <- tibble(
+  Name = c("season", "game_type", "location", "home_team", "home_score",
+           "away_score", "team_conf"),
+  Type = c("Number", "Text", "Text", "Text", "Number", "Number", "Text"),
+  Units = c("Year", "", "", "", "Points", "Points", ""),
+  Meaning = c("NFL season", "REG = regular season, others are playoffs",
+              "Home, or Neutral for games at a neutral site",
+              "Team abbreviation of the home team", "Points by home team",
+              "Points by away team", "Conference of the team (AFC or NFC)")
+)
+
+kable(variable_table)
+```
+
+```{r}
+#| label: glimpse-data
+games_raw |>
+  select(season, game_type, location, home_team, away_team, home_score,
+         away_score) |>
+  head()
+```
+
+**What's missing:** the data only has final scores, so it can't tell me how
+many fans were at each game. One 2022 game (Bills at Bengals) was cancelled
+and is not in the data.
+
+## Wrangling
+
+**Step 1: Filter.** I keep only regular-season games, take out games at a
+neutral site (like London games) because no team is really at home, and take
+out ties because nobody won.
+
+```{r}
+#| label: filter-games
+games_reg <- games_raw |>
+  filter(
+    game_type == "REG",
+    location == "Home",
+    home_score != away_score
+  )
+```
+
+This took the data from `r nrow(games_raw)` games to `r nrow(games_reg)`
+games.
+
+**Step 2: Mutate.** I add a column that is TRUE if the home team won, a
+column for the home team's point margin (home score minus away score), and a
+column that marks 2020.
+
+```{r}
+#| label: add-columns
+games_clean <- games_reg |>
+  mutate(
+    home_win = home_score > away_score,
+    point_margin = home_score - away_score,
+    period = ifelse(season == 2020, "2020 (no fans)", "Other seasons")
+  )
+```
+
+**Step 3: Join.** I join the teams data to get each home team's conference.
+Three teams moved and have old abbreviations in older seasons, so I change
+them to their new ones first (OAK to LV, SD to LAC, STL to LA).
+
+```{r}
+#| label: join-teams
+team_conf <- teams_raw |>
+  select(team_abbr, team_conf)
+
+games_joined <- games_clean |>
+  mutate(home_team = recode(home_team, "OAK" = "LV", "SD" = "LAC",
+                            "STL" = "LA")) |>
+  left_join(team_conf, by = c("home_team" = "team_abbr"))
+```
+
+The join kept the same number of rows: `r nrow(games_clean)` before and
+`r nrow(games_joined)` after.
+
+**Missing values.** I checked for missing scores and missing conferences
+after the join.
+
+```{r}
+#| label: check-missing
+sum(is.na(games_joined$home_score))
+sum(is.na(games_joined$away_score))
+sum(is.na(games_joined$team_conf))
+```
+
+There are no missing values, so I did not have to remove anything.
+
+**Step 4: Group and summarise.** I use my function `summarise_home_wins()` to
+find the home win percent overall, by season, by period and by conference.
+
+```{r}
+#| label: summarise-wins
+overall <- games_joined |>
+  summarise_home_wins()
+
+by_season <- games_joined |>
+  group_by(season) |>
+  summarise_home_wins()
+
+by_period <- games_joined |>
+  group_by(period) |>
+  summarise_home_wins()
+
+by_conf <- games_joined |>
+  group_by(team_conf) |>
+  summarise_home_wins()
+
+glimpse(games_joined |>
+          select(season, home_team, home_win, point_margin, period,
+                 team_conf))
+```
+
+## Exploring
+
+```{r}
+#| label: tbl-summary
+#| tbl-cap: "Home point margin and home win %, 2020 vs. other seasons"
+margin_summary <- games_joined |>
+  group_by(period) |>
+  summarise(
+    games = n(),
+    mean_margin = mean(point_margin),
+    median_margin = median(point_margin),
+    sd_margin = sd(point_margin),
+    home_win_pct = mean(home_win) * 100
+  )
+
+kable(margin_summary, digits = 1,
+      col.names = c("Period", "Games", "Mean margin", "Median margin",
+                    "SD of margin", "Home win %"))
+```
+
+@tbl-summary shows that in most seasons the home team wins by about
+`r round(margin_summary$mean_margin[2], 1)` points on average, but in 2020
+it was only `r round(margin_summary$mean_margin[1], 1)` points. The spread
+is about the same in both.
+
+```{r}
+#| label: fig-margin-hist
+#| fig-cap: "Distribution of the home team's point margin"
+#| fig-alt: "Histogram of home point margin from about -50 to 60 points,
+#|   centered a little above zero."
+ggplot(games_joined, aes(x = point_margin)) +
+  geom_histogram(binwidth = 3) +
+  geom_vline(xintercept = 0, linetype = "dashed") +
+  labs(
+    x = "Home team point margin (points)",
+    y = "Number of games"
+  )
+```
+
+@fig-margin-hist shows the point margin is roughly symmetric and centered a
+little above 0, so home teams usually win by a few points. Most games are
+within 20 points either way. A few games were blowouts (the biggest was
+`r max(games_joined$point_margin)` points), but they are real games, so I
+kept them.
+
+## Analysis
+
+I test whether the home win rate in 2020 was different from the other
+seasons.
+
+* **Null hypothesis:** the home win rate in 2020 is the same as other seasons.
+* **Alternative hypothesis:** the home win rate in 2020 is different.
+
+A two-proportion test works here because each game is a win or a loss and
+both groups have well over 10 wins and 10 losses (2020 has
+`r by_period$games[1]` games).
+
+```{r}
+#| label: test-2020
+period_test <- prop.test(x = by_period$home_wins, n = by_period$games)
+period_test
+```
+
+In 2020 home teams won `r round(by_period$home_win_pct[1], 1)`% of games,
+compared to `r round(by_period$home_win_pct[2], 1)`% in other seasons. The
+p-value is `r round(period_test$p.value, 3)`, which is bigger than 0.05, so I
+do not reject the null hypothesis. The 95% confidence interval for the
+difference (2020 minus other seasons) goes from
+`r round(period_test$conf.int[1] * 100, 1)` to
+`r round(period_test$conf.int[2] * 100, 1)` percentage points. It includes
+0, so the drop could just be luck.
+
+I also tested whether home teams win more than 50% of games overall.
+
+```{r}
+#| label: test-overall
+overall_test <- prop.test(x = overall$home_wins, n = overall$games, p = 0.5)
+overall_test
+```
+
+Home teams won `r round(overall$home_win_pct, 1)`% of games, and the p-value
+is less than 0.001. So home teams really do win more than half their games.
+
+These results only show an association. Fans were not removed at random, and
+other things changed in 2020 too, so I can't say the missing fans caused the
+drop.
+
+## Graphics
+
+```{r}
+#| label: fig-period-bar
+#| fig-cap: "Home win percent in 2020 compared to all other seasons"
+#| fig-alt: "Bar chart. Home teams won about 50 percent of games in 2020
+#|   and about 56 percent in other seasons."
+ggplot(by_period, aes(x = period, y = home_win_pct)) +
+  geom_col() +
+  geom_hline(yintercept = 50, linetype = "dashed") +
+  labs(
+    x = NULL,
+    y = "Home win (%)"
+  )
+```
+
+@fig-period-bar shows home teams won about 6 percentage points less in 2020.
+The dashed line is 50%, where there would be no home advantage.
+
+```{r}
+#| label: fig-conf-bar
+#| fig-cap: "Home win percent for AFC and NFC home teams"
+#| fig-alt: "Bar chart. AFC home teams won about 57 percent and NFC home
+#|   teams won about 55 percent."
+ggplot(by_conf, aes(x = team_conf, y = home_win_pct)) +
+  geom_col() +
+  geom_hline(yintercept = 50, linetype = "dashed") +
+  labs(
+    x = "Conference of home team",
+    y = "Home win (%)"
+  )
+```
+
+@fig-conf-bar shows the AFC and NFC have about the same home advantage.
+
+```{r}
+#| label: fig-season-line
+#| fig-cap: "Home win percent by season, 2002 to 2025. Source: nflverse."
+#| fig-alt: "Line chart of home win percent by season. Every season is
+#|   above 50 percent. 2020 is highlighted as the lowest point, at about
+#|   50 percent."
+season_2020 <- by_season |>
+  filter(season == 2020)
+
+ggplot(by_season, aes(x = season, y = home_win_pct)) +
+  geom_line() +
+  geom_point() +
+  geom_point(data = season_2020, color = "darkorange", size = 4) +
+  annotate("text", x = 2020, y = 49, label = "2020: no fans",
+           color = "darkorange") +
+  geom_hline(yintercept = 50, linetype = "dashed") +
+  labs(
+    title = "Home advantage almost went away in 2020, the year with no fans",
+    x = "Season",
+    y = "Home win (%)",
+    caption = "Source: nflverse. Regular-season games only."
+  )
+```
+
+@fig-season-line is my main graph. Home teams won more than half their games
+every season, and 2020 was the lowest season.
+
+## Conclusion
+
+Yes, NFL home teams win more often: `r round(overall$home_win_pct, 1)`% of
+games from 2002 to 2025. In 2020, with no fans, they won only
+`r round(by_period$home_win_pct[1], 1)`%, the lowest of any season. But the
+test did not show a significant difference (p =
+`r round(period_test$p.value, 3)`), so I am not sure the drop was caused by
+fans and not just luck.
+
+**Limitations:**
+
+* 2020 is only one season, so the sample is small.
+* A few 2020 games did have some fans, and other things changed too (like no
+  preseason), so fans might not be the only reason.
+
+**Next step:** with attendance data, I could check if teams with bigger crowds
+have a bigger home advantage.
+
+## AI Use
+
+See the [ai-logs folder](https://github.com/JaydenBeighey/nfl-home-field-advantage/tree/main/ai-logs).
+
+## References
+
+* nflverse data, accessed through nflreadr: Ho T, Carl S (2026). nflreadr:
+  Download 'nflverse' Data. R package version 1.5.1.
+  <https://nflreadr.nflverse.com>
+* Wickham H, et al. (2019). Welcome to the tidyverse. Journal of Open Source
+  Software, 4(43), 1686.
+* Xie Y (2026). knitr: A General-Purpose Package for Dynamic Report
+  Generation in R. R package version 1.52.
+* R Core Team (2026). R: A Language and Environment for Statistical
+  Computing. R version 4.6.1.

@@ -2,39 +2,31 @@
 title: "Home-Field Advantage in the NFL"
 author: "Jayden Beighey"
 date: "STAT 184, Fall 2026"
-output:
-  html_document:
-    toc: true
+output: html_document
 ---
-
-```{r setup, include = FALSE}
-knitr::opts_chunk$set(message = FALSE, warning = FALSE)
-```
 
 ## Introduction
 
-People always say the home team has an advantage in football. In this project I
-want to check if that is true. My main questions are:
+People always say the home team has an advantage in football. I want to see if
+that is true. My questions are:
 
 1. Do NFL home teams win more often than away teams?
 2. Did home teams win less in 2020, when there were no fans at most games?
 
-The 2020 season is a good test. Because of COVID-19, most stadiums had no fans
-or very few fans. If fans help the home team win, the home win rate should drop
-in 2020.
+2020 is a good season to look at because of COVID. Most games had no fans. If
+fans help the home team win, home teams should have won less in 2020.
 
 ## Packages
 
-```{r}
+```{r, message = FALSE}
 library(tidyverse)
 library(nflreadr)
 ```
 
 ## The Data
 
-I used two datasets from the **nflreadr** package, which is part of nflverse
-(<https://nflreadr.nflverse.com>). The data is free to use, and I credit
-nflverse as the source.
+I used two datasets from the **nflreadr** package (<https://nflreadr.nflverse.com>).
+They are free to use.
 
 * **Games** (`load_schedules()`): one row is one NFL game.
 * **Teams** (`load_teams()`): one row is one NFL team.
@@ -47,8 +39,8 @@ nrow(games)
 nrow(teams)
 ```
 
-The games data has every game from 2002 to 2025, including playoffs. These are
-the main variables I will use:
+The games data has every game from 2002 to 2025, including playoffs. Here are
+the columns I will use:
 
 ```{r}
 games %>%
@@ -58,12 +50,11 @@ games %>%
 
 ## Data Wrangling
 
-### Step 1: Keep only regular-season home games
+### Step 1: Keep only regular-season games
 
-I filter to regular-season games (`game_type == "REG"`). I also remove games
-played at a neutral site, like the games in London, because neither team is
-really at home there. Then I remove the few games that ended in a tie, because
-there is no winner.
+I keep only regular-season games. I also take out games played at a neutral
+site (like the games in London), because no team is really at home there. Then
+I take out games that ended in a tie, because nobody won.
 
 ```{r}
 reg_games <- games %>%
@@ -74,7 +65,9 @@ reg_games <- games %>%
 nrow(reg_games)
 ```
 
-### Step 2: Make a column that says if the home team won
+### Step 2: Make a column for if the home team won
+
+`home_win` is TRUE if the home team won and FALSE if they lost.
 
 ```{r}
 reg_games <- reg_games %>%
@@ -92,14 +85,14 @@ reg_games <- reg_games %>%
   mutate(period = ifelse(season == 2020, "2020 (no fans)", "Other seasons"))
 ```
 
-### Step 4: Join the team info to get each home team's conference
+### Step 4: Join the team data to get each team's conference
 
-Three teams moved cities and changed their abbreviation, so the old names do not
-match the teams data. I change them to the new names first, then join.
+Three teams moved cities, so their old names do not match the teams data. I
+change them to their new names first, then join.
 
-* OAK (Oakland Raiders) became LV (Las Vegas)
-* SD (San Diego Chargers) became LAC (Los Angeles)
-* STL (St. Louis Rams) became LA (Los Angeles)
+* OAK (Oakland Raiders) is now LV (Las Vegas)
+* SD (San Diego Chargers) is now LAC (Los Angeles)
+* STL (St. Louis Rams) is now LA (Los Angeles)
 
 ```{r}
 reg_games <- reg_games %>%
@@ -110,9 +103,6 @@ team_conf <- teams %>%
 
 reg_games <- reg_games %>%
   left_join(team_conf, by = c("home_team" = "team_abbr"))
-
-# check that every game got a conference
-sum(is.na(reg_games$team_conf))
 ```
 
 ### Step 5: Find the home win percent for each season
@@ -121,10 +111,10 @@ sum(is.na(reg_games$team_conf))
 by_season <- reg_games %>%
   group_by(season) %>%
   summarise(games = n(),
-            home_wins = sum(home_win),
-            home_win_pct = mean(home_win) * 100)
+            home_wins = sum(home_win)) %>%
+  mutate(home_win_pct = home_wins / games * 100)
 
-print(by_season, n = 24)
+by_season
 ```
 
 ## Results
@@ -134,17 +124,16 @@ print(by_season, n = 24)
 ```{r}
 overall <- reg_games %>%
   summarise(games = n(),
-            home_wins = sum(home_win),
-            home_win_pct = mean(home_win) * 100)
+            home_wins = sum(home_win)) %>%
+  mutate(home_win_pct = home_wins / games * 100)
 
 overall
 ```
 
-Across all seasons, home teams won about
-**56.2%** of their games. If there were no
-home-field advantage, we would expect about 50%. So home teams do win more often.
+Home teams won **56.2%** of their games. If being at home didn't matter, it
+would be about 50%. So home teams do win more.
 
-### Home win percent over time
+### Home win percent each season
 
 This is my main graph.
 
@@ -155,15 +144,11 @@ ggplot(by_season, aes(x = season, y = home_win_pct)) +
   geom_hline(yintercept = 50, linetype = "dashed") +
   labs(title = "Home win % for each NFL season",
        x = "Season",
-       y = "Home win %",
-       caption = "Source: nflverse. Regular-season games, no neutral sites or ties.")
+       y = "Home win %")
 ```
 
-The home win percent is above 50% in every season. 2020 (the dip near the
-right side of the graph) is the lowest season,
-at almost exactly 50%, so home teams had almost no advantage that year. Home
-win percent also seems a little lower in recent seasons than it was in the
-2000s.
+Home teams won more than 50% of their games every season. 2020 was the lowest
+season, at about 50%. That means home teams had almost no advantage in 2020.
 
 ### 2020 vs. the other seasons
 
@@ -171,90 +156,88 @@ win percent also seems a little lower in recent seasons than it was in the
 by_period <- reg_games %>%
   group_by(period) %>%
   summarise(games = n(),
-            home_wins = sum(home_win),
-            home_win_pct = mean(home_win) * 100)
+            home_wins = sum(home_win)) %>%
+  mutate(home_win_pct = home_wins / games * 100)
 
 by_period
 ```
 
 ```{r}
-ggplot(by_period, aes(x = period, y = home_win_pct, fill = period)) +
+ggplot(by_period, aes(x = period, y = home_win_pct)) +
   geom_col() +
   geom_hline(yintercept = 50, linetype = "dashed") +
-  labs(title = "Home win % in 2020 vs. all other seasons",
+  labs(title = "Home win % in 2020 vs. other seasons",
        x = "",
-       y = "Home win %") +
-  theme(legend.position = "none")
+       y = "Home win %")
 ```
 
-### AFC vs. NFC home teams
+In 2020 home teams won 50.4% of games. In the other seasons they won 56.5%.
+
+### AFC vs. NFC
 
 ```{r}
 by_conf <- reg_games %>%
   group_by(team_conf) %>%
   summarise(games = n(),
-            home_wins = sum(home_win),
-            home_win_pct = mean(home_win) * 100)
+            home_wins = sum(home_win)) %>%
+  mutate(home_win_pct = home_wins / games * 100)
 
 by_conf
 ```
 
 ```{r}
-ggplot(by_conf, aes(x = team_conf, y = home_win_pct, fill = team_conf)) +
+ggplot(by_conf, aes(x = team_conf, y = home_win_pct)) +
   geom_col() +
   geom_hline(yintercept = 50, linetype = "dashed") +
-  labs(title = "Home win % for AFC and NFC home teams",
-       x = "Conference of home team",
-       y = "Home win %") +
-  theme(legend.position = "none")
+  labs(title = "Home win % for AFC and NFC teams",
+       x = "Conference",
+       y = "Home win %")
 ```
 
-The AFC and NFC are very close, so home-field advantage seems about the same in
-both conferences.
+AFC home teams won 57.2% and NFC home teams won 55.2%. They are pretty close.
 
 ## Hypothesis Test
 
-I use a two-proportion test (`prop.test`) to see if the home win rate in 2020 is
-different from the other seasons.
+I used `prop.test` to see if home teams won less in 2020 than in the other
+seasons.
 
-* **Null hypothesis:** the home win rate in 2020 is the same as in other seasons.
+* **Null hypothesis:** the home win rate in 2020 is the same as other seasons.
 * **Alternative hypothesis:** the home win rate in 2020 is different.
 
-```{r}
-test <- prop.test(x = by_period$home_wins, n = by_period$games)
-test
-```
-
-The p-value is **0.067**. This is more than 0.05, so I do not reject the null
-hypothesis. The drop in 2020 is not big enough to be sure it was not just chance.
-
-I also test whether home teams win more than 50% of games overall (all seasons
-together), using a one-proportion test:
+The numbers come from the `by_period` table above.
 
 ```{r}
-prop.test(x = overall$home_wins, n = overall$games, p = 0.5)
+prop.test(x = c(127, 3326), n = c(252, 5891))
 ```
 
-The p-value is very small, so home teams win significantly more than half their
-games.
+The p-value is **0.067**. This is bigger than 0.05, so I do not reject the null
+hypothesis. Home teams did win less in 2020, but not by enough to be sure it
+wasn't just luck.
+
+I also tested if home teams win more than 50% of games overall:
+
+```{r}
+prop.test(x = 3453, n = 6143, p = 0.5)
+```
+
+The p-value is very small (less than 0.05), so home teams really do win more
+than half their games.
 
 ## Conclusion
 
-* Home teams in the NFL win more often than away teams. From 2002 to 2025 they
-  won about 56.2% of regular-season games.
-* In 2020, when most games had no fans, home teams won only
-  50.4% of games. This was the lowest of any season, and very close to 50%.
-* The test p-value was 0.067, so we can't be sure the drop in 2020 was not just
-  chance, since one season is only 256 games.
-* The AFC and NFC have about the same home win rate.
+* Home teams win more often. From 2002 to 2025 they won 56.2% of games.
+* In 2020, with no fans, home teams won only 50.4% of games. That was the
+  lowest of any season.
+* The p-value for 2020 was 0.067, so the drop was not quite big enough to be
+  sure. One season is not a lot of games.
+* AFC and NFC teams have about the same home advantage.
 
-Overall, the data gives some support to the idea that fans help their team.
-Home-field advantage almost went away in the one season without fans, but the
-test was not quite significant at the 0.05 level, so the evidence is not strong.
+So, fans might help their team win. The home advantage almost went away when
+there were no fans, but the test did not prove it.
 
-**Limitations:** One season is a small sample. Some 2020 games did have a small
-number of fans later in the season. Other things also changed in 2020, like
-less travel stress and no preseason, so fans may not be the only reason.
+**Problems with my analysis:** 2020 is only one season. A few 2020 games did
+have some fans. Other things were different in 2020 too, like no preseason, so
+fans might not be the only reason.
 
 ## Data Source
 

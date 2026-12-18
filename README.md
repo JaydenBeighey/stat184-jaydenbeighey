@@ -56,10 +56,6 @@ To download fresh data, run `R/get_data.R` (this also needs the `nflreadr` packa
 | `R/get_data.R` | Code that downloaded the raw data |
 | `ai-logs/` | AI use log |
 
-## AI use
-
-See the [ai-logs folder](ai-logs/).
-
 ## Other code sources
 
 No outside code was adapted besides the documentation for the R packages used.

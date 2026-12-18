@@ -31,7 +31,7 @@ summarise_home_wins <- function(game_data) {
 }
 ```
 
-## Introduction
+# Introduction
 
 People always say the home team has an advantage in football. My questions are:
 
@@ -44,7 +44,7 @@ teams to win more than half their games, but less often in 2020. To answer
 this, I find the home win percent for each season and use a two-proportion
 test to compare 2020 to the other seasons.
 
-## Data
+# Data
 
 The data comes from nflverse, a group that collects NFL data and shares it
 through the nflreadr R package (<https://nflreadr.nflverse.com>). The data is
@@ -180,7 +180,7 @@ glimpse(games_joined |>
                  team_conf))
 ```
 
-## Exploring
+# Exploring
 
 ```{r}
 #| label: tbl-summary
@@ -225,7 +225,7 @@ within 20 points either way. A few games were blowouts (the biggest was
 `r max(games_joined$point_margin)` points), but they are real games, so I
 kept them.
 
-## Analysis
+# Analysis
 
 I test whether the home win rate in 2020 was different from the other
 seasons.
@@ -267,7 +267,7 @@ These results only show an association. Fans were not removed at random, and
 other things changed in 2020 too, so I can't say the missing fans caused the
 drop.
 
-## Graphics
+# Graphics
 
 ```{r}
 #| label: fig-period-bar
@@ -329,7 +329,7 @@ ggplot(by_season, aes(x = season, y = home_win_pct)) +
 @fig-season-line is my main graph. Home teams won more than half their games
 every season, and 2020 was the lowest season.
 
-## Conclusion
+# Conclusion
 
 Yes, NFL home teams win more often: `r round(overall$home_win_pct, 1)`% of
 games from 2002 to 2025. In 2020, with no fans, they won only
@@ -347,11 +347,7 @@ fans and not just luck.
 **Next step:** with attendance data, I could check if teams with bigger crowds
 have a bigger home advantage.
 
-## AI Use
-
-See the [ai-logs folder](https://github.com/JaydenBeighey/stat184-jaydenbeighey/tree/main/ai-logs).
-
-## References
+# References
 
 * nflverse data, accessed through nflreadr: Ho T, Carl S (2026). nflreadr:
   Download 'nflverse' Data. R package version 1.5.1.

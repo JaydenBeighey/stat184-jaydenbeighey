@@ -54,7 +54,6 @@ To download fresh data, run `R/get_data.R` (this also needs the `nflreadr` packa
 | `data/raw/games.csv` | Raw NFL games data |
 | `data/raw/teams.csv` | Raw NFL team data |
 | `R/get_data.R` | Code that downloaded the raw data |
-| `ai-logs/` | AI use log |
 
 ## Other code sources
 
